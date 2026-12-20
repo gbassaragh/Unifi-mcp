@@ -259,16 +259,19 @@ async def create_app_lifespan(
 
     # Initialize auth based on mode
     if settings.uses_api_key:
-        if not settings.cloud_api_key:
+        api_key = settings.cloud_api_key
+        if not api_key and settings.devices:
+            api_key = settings.devices[0].api_key
+        if not api_key:
             raise UniFiAuthError("API key is required for cloud/local_api_key mode")
-        auth: UniFiLocalAuth | UniFiCloudAuth = UniFiCloudAuth(settings.cloud_api_key)
+        auth: UniFiLocalAuth | UniFiCloudAuth = UniFiCloudAuth(api_key)
         if settings.mode == "cloud":
             logger.info("Using cloud authentication (api.ui.com)")
         else:
-            logger.info(f"Using local Integration API authentication for {settings.controller_url}")
+            logger.info(f"Using local API key authentication for {settings.api_base_url}")
     else:
         auth = UniFiLocalAuth(client, settings)
-        logger.info(f"Using local session authentication for {settings.controller_url}")
+        logger.info(f"Using local session authentication for {settings.auth_url}")
 
     # Initialize cache
     cache: TTLCache = TTLCache(maxsize=100, ttl=settings.cache_ttl)

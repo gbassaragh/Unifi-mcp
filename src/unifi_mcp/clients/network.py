@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from unifi_mcp.clients.base import AppContext, UniFiHTTPClient
-from unifi_mcp.exceptions import UniFiNotFoundError
+from unifi_mcp.exceptions import UniFiAPIError, UniFiNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +251,7 @@ class UniFiNetworkClient(UniFiHTTPClient):
         mac_normalized = mac.lower().replace(":", "").replace("-", "")
 
         for device in devices:
-            device_mac = device.get("mac", "").lower().replace(":", "")
+            device_mac = (device.get("mac") or device.get("macAddress") or "").lower().replace(":", "").replace("-", "")
             if device_mac == mac_normalized:
                 return device
 
@@ -359,6 +359,10 @@ class UniFiNetworkClient(UniFiHTTPClient):
         Returns:
             List of all known clients
         """
+        if self.is_integration_api:
+            # Integration API only exposes currently connected clients
+            return await self.get_clients(site)
+
         endpoint = self._site_endpoint("stat/alluser", site)
         response = await self.get(endpoint)
         return response.get("data", [])
@@ -395,14 +399,14 @@ class UniFiNetworkClient(UniFiHTTPClient):
         mac_normalized = mac.lower().replace(":", "").replace("-", "")
 
         for client in clients:
-            client_mac = client.get("mac", "").lower().replace(":", "")
+            client_mac = (client.get("mac") or client.get("macAddress") or "").lower().replace(":", "").replace("-", "")
             if client_mac == mac_normalized:
                 return client
 
         # Then check all known clients
         all_clients = await self.get_all_clients(site)
         for client in all_clients:
-            client_mac = client.get("mac", "").lower().replace(":", "")
+            client_mac = (client.get("mac") or client.get("macAddress") or "").lower().replace(":", "").replace("-", "")
             if client_mac == mac_normalized:
                 return client
 
@@ -490,7 +494,13 @@ class UniFiNetworkClient(UniFiHTTPClient):
 
         endpoint = self._site_endpoint("stat/event", site)
         params = {"_limit": min(limit, 3000)}
-        response = await self.get(endpoint, params=params)
+        try:
+            response = await self.get(endpoint, params=params)
+        except UniFiAPIError as e:
+            if e.status_code == 404:
+                logger.warning("Events endpoint not available on this controller: %s", e)
+                return []
+            raise
         return response.get("data", [])
 
     async def get_alarms(self, site: str | None = None) -> list[dict[str, Any]]:
@@ -507,7 +517,13 @@ class UniFiNetworkClient(UniFiHTTPClient):
             return []
 
         endpoint = self._site_endpoint("stat/alarm", site)
-        response = await self.get(endpoint)
+        try:
+            response = await self.get(endpoint)
+        except UniFiAPIError as e:
+            if e.status_code == 404:
+                logger.warning("Alarms endpoint not available on this controller: %s", e)
+                return []
+            raise
         return response.get("data", [])
 
     async def archive_alarms(self, site: str | None = None) -> dict[str, Any]:

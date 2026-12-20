@@ -15,19 +15,28 @@ def _get_client(ctx: Context) -> UniFiNetworkClient:
 
 
 def _format_client_summary(client: dict[str, Any]) -> dict[str, Any]:
-    """Format client data into a clean summary."""
+    """Format client data into a clean summary.
+
+    Supports both the traditional local API schema (is_wired, mac, ip) and the
+    Integration API schema (type="WIRED"/"WIRELESS", macAddress, ipAddress,
+    connectedAt).
+    """
     # Determine connection type
-    is_wired = client.get("is_wired", False)
+    api_type = client.get("type")
+    is_wired = client.get("is_wired", isinstance(api_type, str) and api_type.upper() == "WIRED")
     connection_type = "wired" if is_wired else "wireless"
+    connected = client.get("is_online")
+    if connected is None:
+        connected = client.get("connectedAt") is not None if "connectedAt" in client else True
 
     return {
         "name": client.get("name") or client.get("hostname") or "Unknown",
-        "mac": client.get("mac", ""),
-        "ip": client.get("ip", ""),
+        "mac": client.get("mac") or client.get("macAddress", ""),
+        "ip": client.get("ip") or client.get("ipAddress", ""),
         "connection_type": connection_type,
         "network": client.get("network", ""),
         "vlan": client.get("vlan", None),
-        "connected": client.get("is_online", True),
+        "connected": connected,
         "uptime": client.get("uptime", 0),
         "last_seen": client.get("last_seen", 0),
         "signal": client.get("signal") if not is_wired else None,

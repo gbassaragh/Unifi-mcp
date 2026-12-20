@@ -15,18 +15,30 @@ def _get_client(ctx: Context) -> UniFiNetworkClient:
 
 
 def _format_device_summary(device: dict[str, Any]) -> dict[str, Any]:
-    """Format device data into a clean summary."""
+    """Format device data into a clean summary.
+
+    Supports both the traditional local API schema (mac, ip, state=1, version)
+    and the Integration API schema (macAddress, ipAddress, state="ONLINE",
+    firmwareVersion).
+    """
+    raw_state = device.get("state")
+    is_online = (
+        raw_state is True
+        or raw_state == 1
+        or (isinstance(raw_state, str) and raw_state.upper() == "ONLINE")
+    )
     return {
+        "id": device.get("id", ""),
         "name": device.get("name", "Unknown"),
-        "mac": device.get("mac", ""),
+        "mac": device.get("mac") or device.get("macAddress", ""),
         "model": device.get("model", ""),
         "type": device.get("type", ""),
-        "ip": device.get("ip", ""),
-        "state": "online" if device.get("state") == 1 else "offline",
-        "adopted": device.get("adopted", False),
+        "ip": device.get("ip") or device.get("ipAddress", ""),
+        "state": "online" if is_online else "offline",
+        "adopted": device.get("adopted", device.get("supported", True)),
         "uptime": device.get("uptime", 0),
-        "version": device.get("version", ""),
-        "upgradable": device.get("upgradable", False),
+        "version": device.get("version") or device.get("firmwareVersion", ""),
+        "upgradable": device.get("upgradable", device.get("firmwareUpdatable", False)),
     }
 
 

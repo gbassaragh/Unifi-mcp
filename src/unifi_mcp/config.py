@@ -94,9 +94,13 @@ class UniFiSettings(BaseSettings):
     )
 
     # Legacy single-device settings (for backwards compatibility)
-    mode: Literal["local", "local_api_key", "cloud"] = Field(
+    mode: Literal["local", "local_api_key", "local_api_key_full", "cloud"] = Field(
         default="local_api_key",
-        description="Connection mode for legacy single-device config",
+        description=(
+            "Connection mode for legacy single-device config. "
+            "local_api_key uses the Integration API; local_api_key_full uses the "
+            "traditional local Network API with an API key (full feature set, no session login)."
+        ),
     )
     controller_url: str | None = Field(
         default=None,
@@ -211,19 +215,29 @@ class UniFiSettings(BaseSettings):
 
     # Legacy compatibility properties
     @property
+    def controller_base_url(self) -> str:
+        """Get the controller base URL from legacy or multi-device config."""
+        device = self.get_device()
+        base = self.controller_url or (device.url if device else None)
+        if not base:
+            raise ValueError("No device configured")
+        return base.rstrip("/")
+
+    @property
+    def auth_url(self) -> str:
+        """Get the local session login URL (UniFi OS vs traditional controller)."""
+        base = self.controller_base_url
+        if self.is_udm:
+            return f"{base}/api/auth/login"
+        return f"{base}/api/login"
+
+    @property
     def api_base_url(self) -> str:
         """Get the base URL for API requests (legacy compatibility)."""
-        device = self.get_device()
-        if device:
-            return device.network_api_base
-
         if self.mode == "cloud":
             return "https://api.ui.com"
 
-        if not self.controller_url:
-            raise ValueError("No device configured")
-
-        base = self.controller_url.rstrip("/")
+        base = self.controller_base_url
         if self.mode == "local_api_key":
             return f"{base}/proxy/network/integration"
         if self.is_udm:
@@ -233,7 +247,7 @@ class UniFiSettings(BaseSettings):
     @property
     def uses_api_key(self) -> bool:
         """Check if using API key authentication."""
-        return self.mode in ("cloud", "local_api_key")
+        return self.mode in ("cloud", "local_api_key", "local_api_key_full")
 
 
 # Global settings instance
