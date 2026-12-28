@@ -340,6 +340,7 @@ async def get_motion_events(
             time_str = "Unknown"
 
         formatted.append({
+            "id": event.get("id"),
             "camera": camera_names.get(cam_id, cam_id),
             "time": time_str,
             "type": event.get("type"),
@@ -401,6 +402,7 @@ async def get_smart_detections(
             time_str = "Unknown"
 
         formatted.append({
+            "id": event.get("id"),
             "camera": camera_names.get(cam_id, cam_id),
             "time": time_str,
             "detections": event.get("smartDetectTypes", []),
