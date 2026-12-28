@@ -16,6 +16,7 @@ class UniFiNetworkClient(UniFiHTTPClient):
     Supports multiple modes:
     - local: Session-based auth with traditional API endpoints
     - local_api_key: UniFi OS Integration API with API key
+    - local_api_key_full: Traditional local API with API key (full data set, no session login)
     - cloud: Ubiquiti Cloud API (api.ui.com)
     """
 

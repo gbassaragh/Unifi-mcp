@@ -108,6 +108,33 @@ UNIFI_SITE=default
 UNIFI_VERIFY_SSL=false
 ```
 
+**Connection modes (`UNIFI_MODE`):**
+
+| Mode | Auth | API base | Notes |
+|------|------|----------|-------|
+| `local_api_key` (default) | `X-API-KEY` | `/proxy/network/integration` | Integration API; connected clients only, no events/alarms |
+| `local_api_key_full` | `X-API-KEY` | `/proxy/network` on UniFi OS | Full traditional Network API, no session login (see below) |
+| `local` | Session login | `/proxy/network` on UniFi OS | Traditional username/password session |
+| `cloud` | `X-API-KEY` | `https://api.ui.com` | Ubiquiti Cloud API |
+
+### Full Local API with API Key (`local_api_key_full`)
+
+Sends the same API key as `local_api_key` (`X-API-KEY`), but to the traditional local Network API instead of the Integration API. This gives the complete Network data set — devices, all clients (including offline), system info, networks, WLANs, DPI statistics and the AI insight tools — without a username/password login:
+
+```bash
+UNIFI_MODE=local_api_key_full
+UNIFI_CONTROLLER_URL=https://192.168.1.1
+UNIFI_CLOUD_API_KEY=your-api-key
+UNIFI_SITE=default
+UNIFI_IS_UDM=true
+UNIFI_VERIFY_SSL=false
+```
+
+Notes:
+- Keep `UNIFI_IS_UDM=true` (the default) for UniFi OS consoles so the API base resolves to `/proxy/network`.
+- Endpoints that are missing on newer Network versions are tolerated: on Network 11.x `/stat/event` and `/stat/alarm` return 404, and the server returns an empty list instead of an error.
+- `UNIFI_MODE` only applies to the legacy single-device variables. Multi-device `UNIFI_DEVICES` config always uses the Integration API.
+
 ### Local Session Auth (Traditional)
 
 For traditional username/password authentication:
